@@ -1,0 +1,24 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: inventory-service
+  cloud:
+    function:
+      definition: reserveInventory
+    stream:
+      bindings:
+        reserveInventory-in-0:
+          destination: inventory-reserve-request
+          group: inventory-group
+        inventoryReserved-out-0:
+          destination: inventory-reserved-topic
+      kafka:
+        bindings:
+          reserveInventory-in-0:
+            consumer:
+               autoBind: true
+          inventoryReserved-out-0:
+            producer:
+              autoCreateTopics: true

@@ -1,0 +1,88 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: shopious-order-service
+
+  datasource:
+    url: jdbc:h2:mem:shopious_test;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    virtual-host: /
+
+  cloud:
+    stream:
+      default-binder: rabbit
+      bindings:
+        orderCreated-out-0:
+          destination: order.created
+          content-type: application/json
+
+        paymentAuthorization-out-0:
+          destination: payment.authorize
+          content-type: application/json
+
+        inventoryReservation-out-0:
+          destination: inventory.reserve
+          content-type: application/json
+
+        orderConfirmed-out-0:
+          destination: order.confirmed
+          content-type: application/json
+
+        orderFailed-out-0:
+          destination: order.failed
+          content-type: application/json
+
+        paymentAuthorizedConsumer-in-0:
+          destination: payment.authorized
+          content-type: application/json
+          group: order-service-payment-authorized-test
+
+        paymentFailedConsumer-in-0:
+          destination: payment.failed
+          content-type: application/json
+          group: order-service-payment-failed-test
+
+        inventoryReservedConsumer-in-0:
+          destination: inventory.reserved
+          content-type: application/json
+          group: order-service-inventory-reserved-test
+
+        inventoryRejectedConsumer-in-0:
+          destination: inventory.rejected
+          content-type: application/json
+          group: order-service-inventory-rejected-test
+
+logging:
+  level:
+    root: WARN
+    org.shahankitturn.demo.shopious_order_service: DEBUG
+    org.springframework.boot.test: INFO
+
+shopious:
+  order:
+    saga-timeout-seconds: 30
+    retry-policy: exponential_backoff
+    max-retries: 2
+    retry-backoff-ms: 100
+

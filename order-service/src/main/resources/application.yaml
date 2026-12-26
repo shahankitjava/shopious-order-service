@@ -1,0 +1,133 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1
+
+spring:
+  application:
+    name: shopious-order-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/shopious_order_db
+    username: shopious_user
+    password: shopious_password
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  cloud:
+    stream:
+      default-binder: kafka
+      bindings:
+        # Outbound - Order Service publishes these events
+        orderCreated-out-0:
+          destination: order.created
+          content-type: application/json
+
+        paymentAuthorization-out-0:
+          destination: payment.authorize
+          content-type: application/json
+
+        inventoryReservation-out-0:
+          destination: inventory.reserve
+          content-type: application/json
+
+        orderConfirmed-out-0:
+          destination: order.confirmed
+          content-type: application/json
+
+        orderFailed-out-0:
+          destination: order.failed
+          content-type: application/json
+
+        # Inbound - Order Service consumes these events from other services
+        paymentAuthorizedConsumer-in-0:
+          destination: payment.authorized
+          content-type: application/json
+          group: order-service-payment-authorized
+
+        paymentFailedConsumer-in-0:
+          destination: payment.failed
+          content-type: application/json
+          group: order-service-payment-failed
+
+        inventoryReservedConsumer-in-0:
+          destination: inventory.reserved
+          content-type: application/json
+          group: order-service-inventory-reserved
+
+        inventoryRejectedConsumer-in-0:
+          destination: inventory.rejected
+          content-type: application/json
+          group: order-service-inventory-rejected
+
+      kafka:
+        bindings:
+          paymentAuthorizedConsumer-in-0:
+            consumer:
+              max-concurrency: 1
+          paymentFailedConsumer-in-0:
+            consumer:
+              max-concurrency: 1
+          inventoryReservedConsumer-in-0:
+            consumer:
+              max-concurrency: 1
+          inventoryRejectedConsumer-in-0:
+            consumer:
+              max-concurrency: 1
+
+logging:
+  level:
+    root: INFO
+    org.shahankitturn.demo.shopious_order_service: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/shopious-order-service.log
+    max-size: 10MB
+    max-history: 10
+
+# Order Service specific configuration
+shopious:
+  order:
+    saga-timeout-seconds: 300
+    retry-policy: exponential_backoff
+    max-retries: 3
+    retry-backoff-ms: 1000
+
+    # SQL Query Configuration - Can be updated at runtime
+    sql:
+      queries:
+        order:
+          insert: |
+            INSERT INTO orders (order_id, customer_id, total_amount, status, created_at, updated_at, payment_reference, reservation_reference)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (order_id) DO UPDATE SET
+              status = EXCLUDED.status,
+              updated_at = EXCLUDED.updated_at,
+              payment_reference = EXCLUDED.payment_reference,
+              reservation_reference = EXCLUDED.reservation_reference
+          selectById: "SELECT * FROM orders WHERE order_id = ?"
+          selectByCustomerId: "SELECT * FROM orders WHERE customer_id = ? ORDER BY created_at DESC"
+          existsById: "SELECT COUNT(*) FROM orders WHERE order_id = ?"
+          deleteById: "DELETE FROM orders WHERE order_id = ?"
+          selectAll: "SELECT * FROM orders ORDER BY created_at DESC"
+          countAll: "SELECT COUNT(*) FROM orders"
+          selectByStatus: "SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC"
+        orderItem:
+          insert: |
+            INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price, total_price)
+            VALUES (?, ?, ?, ?, ?, ?)
+          selectByOrderId: "SELECT * FROM order_items WHERE order_id = ? ORDER BY id"
+          deleteByOrderId: "DELETE FROM order_items WHERE order_id = ?"
+          countByOrderId: "SELECT COUNT(*) FROM order_items WHERE order_id = ?"
